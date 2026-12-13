@@ -17,6 +17,54 @@ describe('GET /health', () => {
   });
 });
 
+describe('POST /api/sessions', () => {
+  async function createLoginUser() {
+    const suffix = Date.now();
+    const email = `login-${suffix}@example.com`;
+    const password = 'CanGames123';
+
+    await request(app)
+      .post('/api/users')
+      .send({
+        fullName: 'Login Test',
+        nickname: `login${String(suffix).slice(-6)}`,
+        birthDate: '2000-01-15',
+        address: 'Rua de Teste, 40',
+        email,
+        password,
+      })
+      .expect(201);
+
+    return { email, password };
+  }
+
+  it('returns a token and public user data with valid credentials', async () => {
+    const { email, password } = await createLoginUser();
+
+    const response = await request(app)
+      .post('/api/sessions')
+      .send({ email, password })
+      .expect(200);
+
+    expect(response.body.data).toEqual(
+      expect.objectContaining({
+        token: expect.any(String),
+        user: expect.objectContaining({ email }),
+      }),
+    );
+    expect(response.body.data.user).not.toHaveProperty('passwordHash');
+  });
+
+  it('rejects invalid credentials', async () => {
+    const { email } = await createLoginUser();
+
+    await request(app)
+      .post('/api/sessions')
+      .send({ email, password: 'SenhaErrada123' })
+      .expect(401);
+  });
+});
+
 describe('collection and checkout contracts', () => {
   it('returns collection entries using gameId without exposing the internal game snapshot', async () => {
     await request(app)
@@ -215,5 +263,40 @@ describe('collection and checkout contracts', () => {
         }),
       ]),
     );
+  });
+});
+
+describe('DELETE /api/sessions', () => {
+  it('requires a token', async () => {
+    await request(app).delete('/api/sessions').expect(401);
+  });
+
+  it('ends the authenticated session', async () => {
+    const suffix = Date.now();
+    const email = `logout-${suffix}@example.com`;
+    const password = 'CanGames123';
+
+    await request(app)
+      .post('/api/users')
+      .send({
+        fullName: 'Logout Test',
+        nickname: `logout${String(suffix).slice(-6)}`,
+        birthDate: '2000-01-15',
+        address: 'Rua de Teste, 30',
+        email,
+        password,
+      })
+      .expect(201);
+
+    const login = await request(app)
+      .post('/api/sessions')
+      .send({ email, password })
+      .expect(200);
+
+    const auth = { Authorization: `Bearer ${login.body.data.token}` };
+
+    await request(app).delete('/api/sessions').set(auth).expect(204);
+
+    await request(app).get('/api/users/me').set(auth).expect(401);
   });
 });

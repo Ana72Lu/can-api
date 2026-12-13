@@ -121,7 +121,6 @@ Não há integração com banco de dados. Os dados de usuários, sessões, carri
 - **Dependência externa:** a consulta de ofertas e detalhes depende da disponibilidade e das respostas da CheapShark e da Steam Store.
 - **Cache temporário:** os resultados externos ficam em cache por até 10 minutos. Na listagem de jogos, `onSale` é `true` por padrão; use `onSale=false` para solicitar resultados sem restringir a ofertas.
 - **Preços e moedas:** a Steam em BRL gera `priceInCents` em centavos de real. Quando o preço vem da CheapShark em USD, o valor é multiplicado por `100`, mas não convertido para BRL. O objeto `price.currency` informa a moeda original.
-- **Dados locais:** `unitsSold` e `isFeatured` são valores locais, pois não são fornecidos pelas APIs integradas.
 - **Biblioteca:** jogos só são adicionados após a finalização de um pedido. Não existem endpoints para adicionar ou remover jogos diretamente da biblioteca.
 - **Pagamento:** a finalização do pedido é simulada. Nenhuma cobrança ou transação financeira real é realizada.
 - **Testes:** os testes automatizados existentes não cobrem necessariamente todos os endpoints e cenários. As funcionalidades sem cobertura devem ser verificadas manualmente.
@@ -249,7 +248,6 @@ A resposta detalhada também disponibiliza `description` (texto limpo) e `descri
 - Na ausência de preço da Steam em BRL, o serviço utiliza `salePrice` da CheapShark multiplicado por `100`. Nesse caso, `price.currency` é `USD` e `priceInCents` corresponde a centavos de dólar, não a centavos de real. Não é realizada conversão cambial.
 - Jogos gratuitos possuem `priceInCents` igual a `0`.
 - **Atenção à integração com carrinho e pedidos:** `priceInCents` representa centavos da moeda indicada em `price.currency`. O carrinho aceita moedas diferentes, mas os pedidos não realizam conversão cambial.
-- `unitsSold` e `isFeatured` são informações locais, não fornecidas pelas APIs externas.
 
 ### Carrinho
 

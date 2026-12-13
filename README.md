@@ -119,8 +119,8 @@ Não há integração com banco de dados. Os dados de usuários, sessões, carri
 - **Finalidade acadêmica:** a API é uma implementação demonstrativa, não um serviço de produção.
 - **Sem persistência:** não utiliza banco de dados nem grava os dados das funcionalidades da loja em disco.
 - **Dependência externa:** a consulta de ofertas e detalhes depende da disponibilidade e das respostas da CheapShark e da Steam Store.
-- **Cache temporário:** os resultados externos ficam em cache por até 10 minutos.
-- **Preços e moedas:** quando há preço da Steam em BRL, `priceInCents` representa o valor em centavos de real. Se a fonte disponível apresentar outra moeda, a API não realiza conversão cambial e mantém `priceInCents` como `null`. O objeto `price` informa a moeda e a origem do preço.
+- **Cache temporário:** os resultados externos ficam em cache por até 10 minutos. Na listagem de jogos, `onSale` é `true` por padrão; use `onSale=false` para solicitar resultados sem restringir a ofertas.
+- **Preços e moedas:** a Steam em BRL gera `priceInCents` em centavos de real. Quando o preço vem da CheapShark em USD, o valor é multiplicado por `100`, mas não convertido para BRL. O objeto `price.currency` informa a moeda original.
 - **Dados locais:** `unitsSold` e `isFeatured` são valores locais, pois não são fornecidos pelas APIs integradas.
 - **Biblioteca:** jogos só são adicionados após a finalização de um pedido. Não existem endpoints para adicionar ou remover jogos diretamente da biblioteca.
 - **Pagamento:** a finalização do pedido é simulada. Nenhuma cobrança ou transação financeira real é realizada.
@@ -187,18 +187,18 @@ As rotas de jogos integram informações da CheapShark e da Steam Store. A lista
 | Método | Endpoint | Descrição |
 |---|---|---|
 | `GET` | `/api/games` | Retorna uma lista de jogos e ofertas. |
-| `GET` | `/api/games/:identifier` | Retorna os detalhes de um jogo pelo Steam App ID ou identificador textual aceito pela API. |
+| `GET` | `/api/games/:identifier` | Retorna os detalhes pelo Steam App ID numérico ou por título/slug textual localizado nos resultados da CheapShark. |
 
 **Parâmetros de consulta de `GET /api/games`:**
 
 | Parâmetro | Descrição | Exemplo |
 |---|---|---|
-| `page` | Página dos resultados. | `page=0` |
-| `limit` | Quantidade de jogos por página. | `limit=24` |
-| `search` | Pesquisa pelo nome do jogo. | `search=counter` |
-| `onSale` | Filtra jogos em promoção (`true` ou `false`). | `onSale=true` |
-| `genre` | Filtra por gênero. | `genre=action` |
-| `sort` | Define a ordenação dos resultados. | `sort=...` |
+| `page` | Índice da página, começando em `0`. O padrão é `0`; valores negativos são ajustados para `0`. | `page=0` |
+| `limit` | Quantidade máxima de jogos solicitada por página. O padrão é `60` e o valor é limitado ao intervalo de `1` a `60`. | `limit=24` |
+| `search` | Pesquisa por título na CheapShark. | `search=counter` |
+| `onSale` | Define se a consulta deve retornar apenas ofertas (`true`, padrão) ou também jogos fora de promoção (`false`). | `onSale=false` |
+| `genre` | Filtra localmente os resultados pelo nome ou identificador do gênero. A comparação ignora diferenças entre maiúsculas, minúsculas e acentos, normalizando o texto. | `genre=action` |
+| `sort` | Ordena localmente os resultados da página por preço crescente (`price-asc`) ou percentual de desconto decrescente (`discount-desc`). | `sort=price-asc` |
 
 **Exemplos de requisição:**
 
@@ -206,27 +206,49 @@ As rotas de jogos integram informações da CheapShark e da Steam Store. A lista
 GET /api/games?page=0&limit=24&onSale=true
 GET /api/games?search=counter
 GET /api/games?genre=action
+GET /api/games?sort=price-asc
+GET /api/games?sort=discount-desc
 GET /api/games/570
 ```
 
-A listagem retorna informações normalizadas para o uso pela aplicação, que podem incluir:
-- Identificação e título do jogo;
-- Descrição resumida;
-- Desenvolvedor e data de lançamento;
-- Gêneros e tags;
-- Imagens;
-- Preço atual e original, moeda e percentual de desconto;
-- Indicação de promoção;
-- Resumo das avaliações;
-- Informações auxiliares utilizadas pela loja.
+**Observações sobre a listagem:**
+- A CheapShark fornece a página de resultados; os filtros de gênero e a ordenação são aplicados pela API localmente sobre essa página, e não sobre todo o catálogo.
+- Portanto, ao combinar `genre` ou `sort` com paginação, a seleção/ordenação considera apenas os jogos retornados para a página solicitada.
+- `pagination.count` informa quantos jogos foram retornados após o filtro local, não o total de jogos existentes no catálogo.
+- `onSale` é encaminhado à consulta CheapShark. Quando omitido, assume `true`.
 
-A consulta individual acrescenta informações disponíveis na Steam Store, como descrição completa, capturas de tela, plataformas, idiomas, recursos, requisitos mínimos e recomendados e metadados de classificação etária.
+As respostas dos endpoints de jogos incluem o campo `source`, que identifica as fontes consultadas: `["CheapShark", "Steam Store"]`. Na listagem (`GET /api/games`), a resposta contém `data` (lista de jogos), `pagination` (metadados da página) e `source`. Na consulta individual (`GET /api/games/:identifier`), a resposta contém `data` (detalhes do jogo) e `source`.
+
+A listagem retorna informações resumidas normalizadas, como identificação, título, descrição resumida, desenvolvedores, lançamento, gêneros/tags, imagens, preços, desconto, promoção e resumo de avaliações.
+
+A consulta individual acrescenta os seguintes campos, quando disponíveis nas fontes externas:
+
+| Campo | Descrição |
+|---|---|
+| `features` | Recursos/categorias de jogo identificados a partir das categorias da Steam. |
+| `accessibilityFeatures` | Recursos de acessibilidade reconhecidos pela API, representados por identificadores normalizados. |
+| `categories` | Categorias da Steam, cada uma com `id` e `name`. |
+| `minimumWindowsRequirements` / `recommendedWindowsRequirements` | Texto dos requisitos mínimos e recomendados para Windows/PC. |
+| `minimumMacRequirements` / `recommendedMacRequirements` | Texto dos requisitos mínimos e recomendados para macOS. |
+| `minimumLinuxRequirements` / `recommendedLinuxRequirements` | Texto dos requisitos mínimos e recomendados para Linux. |
+| `ageRating` | Classificação etária DEJUS, quando fornecida pela Steam. |
+| `ageRatingSteam` | Classificação etária original da Steam, contendo `requiredAge` (idade mínima exigida) e `contentDescriptorIds` (IDs dos descritores de conteúdo). |
+| `ageRatingDescriptors` | Descritores associados à classificação DEJUS. |
+| `platforms` | Plataformas suportadas identificadas: `windows`, `macos` e/ou `linux`. |
+| `languages` | Idiomas informados pela Steam, com indicação de áudio quando detectada. |
+| `images` | URLs de imagens como cabeçalho, cápsulas e fundos (`header`, `capsule`, `capsuleSmall`, `background`, `backgroundRaw`). |
+| `aboutSections` | Seção textual “Sobre o jogo”, contendo título e descrição limpa de HTML. |
+| `reviews` | Resumo de avaliações CheapShark/Steam e Metacritic, incluindo texto, percentual, quantidade e URL Metacritic quando disponíveis. |
+| `deal` | Metadados da oferta CheapShark, incluindo IDs, percentual de economia e URL de redirecionamento. |
+
+A resposta detalhada também disponibiliza `description` (texto limpo) e `descriptionHtml` (descrição original em HTML), `screenshots`, `developers` e `publishers`. Campos dependentes de dados externos podem ser `null` ou arrays vazios quando a fonte não fornece informação.
 
 **Observações sobre preços:**
 - `price.current` e `price.original` representam valores na unidade da moeda indicada em `price.currency`.
-- `priceInCents`, quando disponível, representa o preço em centavos de real (BRL).
-- Se a fonte apresentar outra moeda e não houver preço em BRL, `priceInCents` permanece `null`; a API não realiza conversão cambial.
-- Jogos gratuitos possuem preço igual a `0`.
+- Quando a Steam fornece um preço regional em BRL, `priceInCents` recebe o preço final da Steam em centavos de real.
+- Na ausência de preço da Steam em BRL, o serviço utiliza `salePrice` da CheapShark multiplicado por `100`. Nesse caso, `price.currency` é `USD` e `priceInCents` corresponde a centavos de dólar, não a centavos de real. Não é realizada conversão cambial.
+- Jogos gratuitos possuem `priceInCents` igual a `0`.
+- **Atenção à integração com carrinho e pedidos:** `priceInCents` representa centavos da moeda indicada em `price.currency`. O carrinho aceita moedas diferentes, mas os pedidos não realizam conversão cambial.
 - `unitsSold` e `isFeatured` são informações locais, não fornecidas pelas APIs externas.
 
 ### Carrinho
@@ -262,7 +284,7 @@ Corpo da requisição:
 }
 ```
 
-O objeto `game` deve conter, no mínimo, `id` e `title`. Para que o item possa participar da finalização de um pedido, também deve possuir um `priceInCents` válido em centavos de BRL.
+O objeto `game` deve conter, no mínimo, `id` e `title`. Para participar da finalização de um pedido, também deve possuir um `priceInCents` inteiro e não negativo, além da moeda correspondente em `price.currency`, quando disponível.
 
 **Consultar o carrinho:**
 
@@ -507,12 +529,33 @@ Os métodos de pagamento aceitos são:
 A API verifica se os identificadores enviados correspondem exatamente aos jogos presentes no carrinho e valida o método de pagamento. Após a validação, a compra é aprovada de maneira simulada e as seguintes operações são realizadas:
 
 1. Criação do pedido com identificador no formato `CAN-XXXXXX`;
-2. Cálculo do valor total com base nos preços em centavos de BRL;
+2. Agrupamento dos preços por moeda, sem conversão cambial;
 3. Inclusão dos jogos adquiridos na biblioteca;
 4. Remoção dos jogos comprados da lista de desejos;
 5. Esvaziamento do carrinho.
 
-A resposta inclui informações do pedido, como identificador, jogos, método de pagamento, valor total e data de criação.
+A resposta inclui `totalsByCurrency`, contendo o total em cada moeda encontrada no carrinho. Para um pedido com uma única moeda, os campos `total` e `currency` são preenchidos com os valores correspondentes. Para moedas misturadas, `total` e `currency` ficam como `null`, e os valores devem ser obtidos de `totalsByCurrency`.
+
+**Exemplo de pedido com moedas misturadas:**
+
+```json
+{
+  "total": null,
+  "currency": null,
+  "totalsByCurrency": [
+    {
+      "currency": "BRL",
+      "totalInCents": 2599,
+      "total": 25.99
+    },
+    {
+      "currency": "USD",
+      "totalInCents": 1999,
+      "total": 19.99
+    }
+  ]
+}
+```
 
 **Consultar os pedidos:**
 

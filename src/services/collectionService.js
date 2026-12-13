@@ -22,10 +22,46 @@ export function addToCollection(type, userId, game) {
       'Jogos só podem entrar na biblioteca após a finalização de uma compra.',
     );
   }
-  if (!game?.id || !game?.title) throw new HttpError(400, 'Informe o id e o título do jogo.');
+
+  if (!game?.id || !game?.title) {
+    throw new HttpError(
+      400,
+      'Informe o id e o título do jogo.',
+    );
+  }
+
+  if (type === 'cart') {
+    if (
+      game.priceInCents === null ||
+      game.priceInCents === undefined ||
+      !Number.isInteger(Number(game.priceInCents)) ||
+      Number(game.priceInCents) < 0
+    ) {
+      throw new HttpError(
+        400,
+        'Informe um preço válido em centavos.',
+      );
+    }
+
+    if (
+      game.price?.currency &&
+      (typeof game.price.currency !== 'string' ||
+        !game.price.currency.trim())
+    ) {
+      throw new HttpError(
+        400,
+        'Informe uma moeda válida.',
+      );
+    }
+  }
+
   const collection = getCollection(type, userId);
-  const existing = collection.find((entry) => entry.gameId === String(game.id));
+  const existing = collection.find(
+    (entry) => entry.gameId === String(game.id),
+  );
+
   if (existing) return existing;
+
   const entry = createCollectionEntry(game);
   collection.push(entry);
   return entry;

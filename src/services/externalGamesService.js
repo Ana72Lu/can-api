@@ -842,7 +842,6 @@ function mapGameSummary(deal = {}, steam = null) {
 
     discountPercent,
     coverImageUrl: imageUrl,
-    isFeatured: false,
 
     // Combina gêneros e categorias da Steam para compor as tags.
     tags: mapTags(steam),

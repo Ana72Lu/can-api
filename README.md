@@ -393,12 +393,14 @@ Os jogos da biblioteca podem ser instalados e abertos pelo app desktop da Can. O
     "version": "160.8",
     "platform": "windows-x64",
     "file": "Mindustry-160.8-windows-x64.zip",
-    "executable": "Mindustry.exe"
+    "executable": "Mindustry.exe",
+    "url": "https://github.com/Ana72Lu/can-api/releases/download/mindustry-160.8/Mindustry-160.8-windows-x64.zip",
+    "sha256": "c1c8421f3eac8c3cf5a1a8ab91de9a0318e1c795f6127d9259057cf0e2dd20d5"
   }
 ]
 ```
 
-`file` é o nome do `.zip` dentro de `games-distros/`, e `executable` é o caminho do programa que abre o jogo, relativo à raiz do `.zip`. O catálogo é lido a cada requisição, então um pacote novo passa a valer sem reiniciar a API.
+`file` é o nome do `.zip` dentro de `games-distros/`, e `executable` é o caminho do programa que abre o jogo, relativo à raiz do `.zip`. `url` e `sha256` dizem de onde baixar o `.zip` e como conferi-lo (veja "Publicar um pacote", abaixo). O catálogo é lido a cada requisição, então um pacote novo passa a valer sem reiniciar a API.
 
 `gameId` pode ser o id de um jogo ou `*`. Os jogos da loja não têm pacotes de verdade, então a entrada `*` serve de demonstração: qualquer jogo comprado sem instalador próprio instala o Mindustry. Uma entrada com o id do jogo vale mais que a `*`.
 
@@ -439,7 +441,15 @@ Authorization: Bearer <token>
 
 A resposta é o próprio `.zip`, com `Content-Length` e suporte a `Range`. Se o jogo não estiver na biblioteca, a API responde `403`; se o jogo não tiver instalador, ou se o arquivo não estiver na pasta, responde `404`.
 
-Os arquivos `.zip` não vão para o Git: o pacote do Mindustry tem mais de 100 MB, o limite do GitHub. Para publicar, deixe o `.zip` em `games-distros/` antes de construir a imagem Docker (o `Dockerfile` copia a pasta) ou monte um volume em `/app/games-distros`. O código-fonte do jogo, em `games-distros/source/`, não entra na imagem.
+**Publicar um pacote:** os arquivos `.zip` não vão para o Git, porque o GitHub recusa arquivos acima de 100 MB (o do Mindustry tem 118 MB). Eles ficam anexados a uma release do GitHub, que aceita arquivos de até 2 GB:
+
+1. Crie uma release no repositório (para o Mindustry, a tag `mindustry-160.8`) e anexe o `.zip`.
+2. No catálogo, aponte `url` para o arquivo da release e informe o `sha256` do `.zip` (no Windows: `certutil -hashfile arquivo.zip SHA256`).
+3. Reconstrua a imagem. O `Dockerfile` roda `scripts/download-game-packages.js`, que baixa os pacotes que faltam e confere o SHA-256.
+
+Se o download falhar, o build segue com um aviso, e a API sobe sem o pacote (o app mostra "Tentar de novo" na biblioteca). Se o SHA-256 não conferir, o build para, porque o arquivo pode ter sido trocado. Um `.zip` que já esteja em `games-distros/` não é baixado de novo. Para baixar os pacotes na execução local, use `npm run packages:download`.
+
+O código-fonte do jogo, em `games-distros/source/`, não entra na imagem.
 
 ### Usuários
 
@@ -740,6 +750,7 @@ O `Dockerfile` gera a imagem de produção da API. Em produção, essa imagem é
 | `npm install` | Instala as dependências do projeto. |
 | `npm run dev` | Inicia o servidor com Nodemon. |
 | `npm start` | Inicia o servidor sem reinicialização automática. |
+| `npm run packages:download` | Baixa os pacotes de jogos do catálogo que faltam em `games-distros/`. |
 | `npm test` | Executa os testes automatizados implementados. |
 | `npm run test:watch` | Executa os testes em modo de observação. |
 | `npm run lint` | Verifica problemas no código com ESLint. |

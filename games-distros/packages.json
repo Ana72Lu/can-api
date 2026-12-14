@@ -5,6 +5,8 @@
     "version": "160.8",
     "platform": "windows-x64",
     "file": "Mindustry-160.8-windows-x64.zip",
-    "executable": "Mindustry.exe"
+    "executable": "Mindustry.exe",
+    "url": "https://github.com/Ana72Lu/can-api/releases/download/mindustry-160.8/Mindustry-160.8-windows-x64.zip",
+    "sha256": "c1c8421f3eac8c3cf5a1a8ab91de9a0318e1c795f6127d9259057cf0e2dd20d5"
   }
 ]

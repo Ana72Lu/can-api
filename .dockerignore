@@ -6,3 +6,6 @@ node_modules
 tests
 coverage
 *.md
+
+# O código-fonte dos jogos fica fora da imagem; só os pacotes de instalação entram.
+games-distros/source

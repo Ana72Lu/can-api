@@ -23,3 +23,6 @@ coverage/
 # Editores e IDEs
 .vscode/
 .idea/
+
+# Pacotes dos jogos: grandes demais para o Git. O catálogo (packages.json) entra.
+games-distros/**/*.zip

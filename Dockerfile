@@ -9,6 +9,9 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY src ./src
+# Catálogo e pacotes de instalação dos jogos. Os .zip não vão para o Git:
+# precisam estar na pasta na hora do build (ou num volume em /app/games-distros).
+COPY games-distros ./games-distros
 
 # Executa sem privilégios de root.
 USER node

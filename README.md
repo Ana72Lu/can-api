@@ -160,6 +160,8 @@ Nas requisições com corpo JSON, informe o cabeçalho `Content-Type: applicatio
 | Lista de desejos | `PATCH /api/wishlist/:gameId` | Opcional | Alterar a posição de um jogo na lista. |
 | Biblioteca | `GET /api/library` | Obrigatória | Consultar os jogos adquiridos. |
 | Biblioteca | `PATCH /api/library/:gameId` | Obrigatória | Atualizar a data da última execução. |
+| Biblioteca | `GET /api/library/packages` | Obrigatória | Listar os instaladores dos jogos adquiridos. |
+| Biblioteca | `GET /api/library/:gameId/package` | Obrigatória | Baixar o pacote de instalação de um jogo adquirido. |
 | Usuários | `POST /api/users` | Pública | Cadastrar uma conta. |
 | Usuários | `GET /api/users/me` | Obrigatória | Consultar o próprio perfil. |
 | Usuários | `PATCH /api/users/:id` | Obrigatória | Atualizar o próprio perfil. |
@@ -352,12 +354,14 @@ Assim como no carrinho, os dados são associados ao visitante quando não há to
 
 ### Biblioteca
 
-A biblioteca reúne os jogos adquiridos pelo usuário. Ambas as rotas exigem autenticação.
+A biblioteca reúne os jogos adquiridos pelo usuário. Todas as rotas exigem autenticação.
 
 | Método | Endpoint | Descrição |
 |---|---|---|
 | `GET` | `/api/library` | Consulta os jogos da biblioteca. |
 | `PATCH` | `/api/library/:gameId` | Atualiza a data da última execução (`lastPlayedAt`). |
+| `GET` | `/api/library/packages` | Lista os instaladores dos jogos da biblioteca. |
+| `GET` | `/api/library/:gameId/package` | Baixa o pacote `.zip` de instalação de um jogo da biblioteca. |
 
 **Consultar a biblioteca:**
 
@@ -376,6 +380,66 @@ Authorization: Bearer <token>
 A biblioteca possui uma regra de negócio específica: jogos só podem ser adicionados após a finalização de uma compra aprovada. Por isso, não existem endpoints `POST /api/library` ou `DELETE /api/library/:gameId`. A inclusão é realizada pelo serviço de pedidos, e os jogos não podem ser removidos diretamente da biblioteca.
 
 Os registros da biblioteca contêm informações como o identificador do jogo, a data de aquisição (`addedAt`) e a data da última execução (`lastPlayedAt`).
+
+#### Instaladores dos jogos
+
+Os jogos da biblioteca podem ser instalados e abertos pelo app desktop da Can. Os pacotes ficam na pasta `games-distros/`, descritos no catálogo `games-distros/packages.json`:
+
+```json
+[
+  {
+    "gameId": "*",
+    "title": "Mindustry",
+    "version": "160.8",
+    "platform": "windows-x64",
+    "file": "Mindustry-160.8-windows-x64.zip",
+    "executable": "Mindustry.exe"
+  }
+]
+```
+
+`file` é o nome do `.zip` dentro de `games-distros/`, e `executable` é o caminho do programa que abre o jogo, relativo à raiz do `.zip`. O catálogo é lido a cada requisição, então um pacote novo passa a valer sem reiniciar a API.
+
+`gameId` pode ser o id de um jogo ou `*`. Os jogos da loja não têm pacotes de verdade, então a entrada `*` serve de demonstração: qualquer jogo comprado sem instalador próprio instala o Mindustry. Uma entrada com o id do jogo vale mais que a `*`.
+
+**Listar os instaladores disponíveis:**
+
+```http
+GET /api/library/packages
+Authorization: Bearer <token>
+```
+
+A resposta traz um item para cada jogo comprado que tem pacote (o próprio ou o `*`) com o `.zip` na pasta. `gameId` é o jogo da biblioteca, e `title` é o jogo que o pacote contém:
+
+```json
+{
+  "data": [
+    {
+      "gameId": "292030",
+      "title": "Mindustry",
+      "version": "160.8",
+      "platform": "windows-x64",
+      "executable": "Mindustry.exe",
+      "fileName": "Mindustry-160.8-windows-x64.zip",
+      "sizeInBytes": 123456789,
+      "sha256": "..."
+    }
+  ]
+}
+```
+
+O `sha256` permite que o app confira se o download chegou inteiro antes de instalar.
+
+**Baixar o pacote:**
+
+```http
+GET /api/library/1127400/package
+Authorization: Bearer <token>
+```
+
+A resposta é o próprio `.zip`, com `Content-Length` e suporte a `Range`. Se o jogo não estiver na biblioteca, a API responde `403`; se o jogo não tiver instalador, ou se o arquivo não estiver na pasta, responde `404`.
+
+Os arquivos `.zip` não vão para o Git: o pacote do Mindustry tem mais de 100 MB, o limite do GitHub. Para publicar, deixe o `.zip` em `games-distros/` antes de construir a imagem Docker (o `Dockerfile` copia a pasta) ou monte um volume em `/app/games-distros`. O código-fonte do jogo, em `games-distros/source/`, não entra na imagem.
 
 ### Usuários
 
@@ -637,6 +701,8 @@ Copie o valor gerado e substitua `COLE_AQUI_UM_SEGREDO_FORTE` no `.env`.
 
 `FRONTEND_ORIGIN` deve corresponder à origem do front-end. Se houver mais de uma origem autorizada, informe-as separadas por vírgula.
 
+`GAME_PACKAGES_DIR` é opcional e troca a pasta dos instaladores dos jogos. Sem ele, a API usa `games-distros/`, na raiz do projeto.
+
 `TRUST_PROXY` informa quantos proxies ficam na frente da API. Na execução local, utilize `0`. Atrás do Cloudflare Tunnel, utilize `1`. Dessa forma, o limite de requisições considera o IP de cada usuário, e não o IP do `cloudflared`, compartilhado por todos.
 
 ### 4. Iniciar o servidor
@@ -680,3 +746,22 @@ O `Dockerfile` gera a imagem de produção da API. Em produção, essa imagem é
 | `npm run lint:fix` | Corrige automaticamente problemas corrigíveis pelo ESLint. |
 | `npm run format` | Formata os arquivos com Prettier. |
 | `npm run format:check` | Verifica a formatação sem modificar os arquivos. |
+
+---
+
+## 🙏 Créditos
+
+### Mindustry
+
+O jogo que a Can instala, como demonstração, para qualquer jogo comprado é o **Mindustry**, criado por **Anuken** ([github.com/Anuken](https://github.com/Anuken)) e pela comunidade do projeto. Todos os créditos do jogo são dele.
+
+- Código-fonte: [github.com/Anuken/Mindustry](https://github.com/Anuken/Mindustry)
+- Releases: [github.com/Anuken/Mindustry/releases](https://github.com/Anuken/Mindustry/releases)
+- Versão distribuída: [v8 Build 160.8](https://github.com/Anuken/Mindustry/releases/tag/v160.8)
+- Licença: [GNU GPL v3.0](https://github.com/Anuken/Mindustry/blob/master/LICENSE)
+
+O pacote `Mindustry-160.8-windows-x64.zip` traz o `Mindustry.jar` oficial da release, sem nenhuma alteração, empacotado com o `jpackage` em um `Mindustry.exe` com o Java embutido, para abrir sem instalar o Java. O pacote inclui a licença GPL v3.0 e um arquivo de créditos. O código-fonte correspondente está na release oficial e em `games-distros/source/`.
+
+O Java embutido é o [Eclipse Temurin 17](https://adoptium.net/), da Eclipse Adoptium, distribuído sob a licença GPL v2 com Classpath Exception.
+
+A Can é um projeto acadêmico e não tem vínculo com o autor do jogo.

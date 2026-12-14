@@ -1,0 +1,10 @@
+[
+  {
+    "gameId": "*",
+    "title": "Mindustry",
+    "version": "160.8",
+    "platform": "windows-x64",
+    "file": "Mindustry-160.8-windows-x64.zip",
+    "executable": "Mindustry.exe"
+  }
+]

@@ -108,11 +108,25 @@ Authorization: Bearer <token>
 
 As senhas são armazenadas como hash, utilizando `bcryptjs` com fator de custo 12. A senha original não é armazenada. Além da verificação da assinatura e da validade do JWT, a API verifica se o token ainda está registrado no controle de sessões mantido em memória.
 
+O token vale pelo tempo definido em `JWT_EXPIRES_IN` (7 dias por padrão). Cada login registra o token no controle de sessões. O logout (`DELETE /api/sessions`) remove o token desse controle, então ele deixa de funcionar antes de expirar. A exclusão da conta remove todas as sessões do usuário. Um token com assinatura válida, mas fora do controle de sessões, recebe `401` com a mensagem "Sessão inválida ou expirada. Entre novamente."
+
 ### Armazenamento
 
-Não há integração com banco de dados. Os dados de usuários, sessões, carrinhos, listas de desejos, bibliotecas e pedidos permanecem em estruturas JavaScript na memória do processo Node.js. O cache das consultas às APIs externas também é mantido em memória.
+Não há integração com banco de dados. A API é um projeto acadêmico, com foco na integração com a CheapShark e a Steam Store e nas regras da loja, e a persistência ficou fora do escopo. Por isso, a API funciona sem nenhum serviço além do próprio Node.js.
+
+Os dados permanecem em estruturas JavaScript na memória do processo Node.js: os da loja em `src/models/store.js`, e o cache em `src/services/externalGamesService.js`.
+
+| Dado | Estrutura em memória |
+|---|---|
+| Usuários | Lista de contas, com o hash da senha. |
+| Sessões | Mapa do token para o usuário e o horário do login. |
+| Carrinhos, listas de desejos e bibliotecas | Um mapa por coleção, do usuário para os jogos dele. |
+| Pedidos | Lista de pedidos, com os totais por moeda. |
+| Cache das APIs externas | Respostas da CheapShark e da Steam Store, guardadas por até 10 minutos. |
 
 **Consequência:** ao parar ou reiniciar o servidor, os dados armazenados em memória são perdidos. Isso inclui contas cadastradas, hashes de senha, sessões, carrinhos, listas, bibliotecas, pedidos e cache. O armazenamento não é compartilhado entre diferentes instâncias do servidor.
+
+Para os clientes, isso significa que, depois de um reinício (em produção, a cada nova implantação, que recria o contêiner), o token salvo no site ou no app desktop recebe `401`. O site e o app desktop encerram a sessão ao receber esse status, e o usuário precisa criar a conta de novo. Os pacotes de instalação dos jogos não são afetados, porque são arquivos em `games-distros/`, e não dados em memória.
 
 ### Limitações e regras de negócio
 

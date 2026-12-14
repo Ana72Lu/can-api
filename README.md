@@ -406,7 +406,7 @@ Content-Type: application/json
 }
 ```
 
-Todos os campos são obrigatórios. A senha deve possuir pelo menos oito caracteres, incluindo letras e números. Os dados informados também passam pelas validações de cadastro.
+Todos os campos são obrigatórios. O nome deve ter pelo menos 3 caracteres; o apelido, de 3 a 20 caracteres, usando letras sem acento (A-Z e a-z), números ou sublinhado (_); o e-mail deve ter um formato válido; e o endereço não pode estar vazio. A senha deve possuir pelo menos oito caracteres, incluindo letras e números. A data de nascimento deve ser válida e indicar idade mínima de 13 anos. E-mail ou apelido já cadastrados são rejeitados com 409 Conflict.
 
 **Consultar o próprio perfil:**
 
@@ -431,6 +431,8 @@ Content-Type: application/json
   "email": "novoemail@exemplo.com"
 }
 ```
+
+A atualização é parcial: envie apenas os campos que deseja alterar. Os campos permitidos são `fullName`, `nickname`, `address` e `email`; campos omitidos permanecem inalterados. Campos não permitidos, incluindo `password`, `passwordHash` e `birthDate`, são rejeitados com `400`. Os campos enviados passam pelas validações de perfil: nome com pelo menos três caracteres, apelido com 3 a 20 caracteres (letras sem acento, números ou `_`), e-mail válido e endereço não vazio. E-mail ou apelido já pertencentes a outra conta são rejeitados com `409`.
 
 **Excluir a própria conta:**
 

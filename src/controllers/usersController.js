@@ -20,8 +20,6 @@ export function updateCurrentUser(req, res) {
   if (req.params.id !== req.userId)
     throw new HttpError(403, 'Você só pode alterar sua própria conta.');
   const changes = { ...req.body };
-  delete changes.password;
-  delete changes.passwordHash;
   res.json({ data: updateUser(req.userId, changes), message: 'Perfil atualizado.' });
 }
 

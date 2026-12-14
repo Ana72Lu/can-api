@@ -20,8 +20,8 @@ function validateProfileFields(input = {}) {
 
     if (field === 'fullName' && value.length < 3)
       errors.fullName = 'Informe seu nome completo.';
-    if (field === 'nickname' && !/^[a-zA-Z0-9_]{3,20}$/.test(value))
-      errors.nickname = 'Use de 3 a 20 caracteres: letras, números ou sublinhado.';
+    if (field === 'nickname' && !/^[a-zA-Z0-9_-]{3,20}$/.test(value))
+      errors.nickname = 'Use de 3 a 20 caracteres: letras, números, sublinhado ou hífen.';
     if (field === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
       errors.email = 'Informe um e-mail válido.';
   }
